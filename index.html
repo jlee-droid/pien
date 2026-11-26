@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics-Informed Efficient Numerics Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #07080d;
+      --surface:   #0e1018;
+      --surface2:  #151722;
+      --border:    rgba(255,255,255,0.07);
+      --accent:    #4af4b4;
+      --accent2:   #5b8aff;
+      --accent3:   #f4b44a;
+      --text:      #e8eaf0;
+      --muted:     #7a7f96;
+      --heading-font: 'DM Serif Display', Georgia, serif;
+      --body-font:    'DM Sans', sans-serif;
+      --mono-font:    'DM Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body-font);
+      font-size: 16px;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.4;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.2rem 4rem;
+      background: rgba(7,8,13,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: var(--mono-font);
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2.5rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ── HERO ── */
+    #hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8rem 4rem 6rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* animated grid background */
+    #hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(74,244,180,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(74,244,180,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridShift 20s linear infinite;
+    }
+
+    @keyframes gridShift {
+      0%   { background-position: 0 0; }
+      100% { background-position: 60px 60px; }
+    }
+
+    /* glow blobs */
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+    }
+    .blob-1 { width: 600px; height: 600px; background: rgba(74,244,180,0.07); top: -100px; right: -100px; animation: blobDrift 12s ease-in-out infinite alternate; }
+    .blob-2 { width: 400px; height: 400px; background: rgba(91,138,255,0.09); bottom: -50px; left: 10%; animation: blobDrift 16s ease-in-out infinite alternate-reverse; }
+    .blob-3 { width: 300px; height: 300px; background: rgba(244,180,74,0.06); top: 30%; left: 40%; animation: blobDrift 10s ease-in-out infinite alternate; }
+
+    @keyframes blobDrift {
+      0%   { transform: translate(0,0) scale(1); }
+      100% { transform: translate(30px,20px) scale(1.05); }
+    }
+
+    .hero-label {
+      font-family: var(--mono-font);
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .hero-label::before {
+      content: '';
+      display: inline-block;
+      width: 32px; height: 1px;
+      background: var(--accent);
+    }
+
+    .hero-title {
+      font-family: var(--heading-font);
+      font-size: clamp(3rem, 7vw, 6.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      position: relative;
+      max-width: 900px;
+    }
+
+    .hero-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .hero-subtitle {
+      font-family: var(--mono-font);
+      font-size: clamp(1rem, 2vw, 1.3rem);
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      margin-top: 1.2rem;
+      position: relative;
+    }
+
+    .hero-sub {
+      margin-top: 2rem;
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 580px;
+      line-height: 1.8;
+      position: relative;
+    }
+
+    .hero-cta {
+      margin-top: 3rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      position: relative;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #07080d;
+      padding: 0.9rem 2rem;
+      border: none;
+      font-family: var(--body-font);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(74,244,180,0.25);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      padding: 0.9rem 2rem;
+      border: 1px solid var(--border);
+      font-family: var(--body-font);
+      font-size: 0.9rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      text-decoration: none;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── STATS STRIP ── */
+    .stats-strip {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 2.5rem 4rem;
+      display: flex;
+      justify-content: space-around;
+      flex-wrap: wrap;
+      gap: 2rem;
+    }
+
+    .stat {
+      text-align: center;
+    }
+    .stat-number {
+      font-family: var(--heading-font);
+      font-size: 3rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 0.4rem;
+    }
+
+    /* ── SECTIONS ── */
+    section { padding: 8rem 4rem; }
+
+    .section-label {
+      font-family: var(--mono-font);
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      color: var(--accent2);
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .section-label::before {
+      content: '';
+      display: inline-block;
+      width: 24px; height: 1px;
+      background: var(--accent2);
+    }
+
+    .section-title {
+      font-family: var(--heading-font);
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+
+    .section-desc {
+      color: var(--muted);
+      max-width: 600px;
+      font-size: 1rem;
+      line-height: 1.8;
+      margin-bottom: 3.5rem;
+    }
+
+    /* ── RESEARCH CARDS ── */
+    #research { background: var(--bg); }
+
+    .research-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5px;
+      border: 1.5px solid var(--border);
+    }
+
+    .research-card {
+      background: var(--surface);
+      padding: 2.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s;
+    }
+
+    .research-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      transform: scaleX(0);
+      transition: transform 0.4s;
+    }
+    .research-card:hover { background: var(--surface2); }
+    .research-card:hover::before { transform: scaleX(1); }
+
+    .card-icon {
+      width: 48px; height: 48px;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(74,244,180,0.08);
+      border: 1px solid rgba(74,244,180,0.15);
+    }
+
+    .card-icon svg { width: 24px; height: 24px; }
+
+    .card-title {
+      font-family: var(--heading-font);
+      font-size: 1.4rem;
+      margin-bottom: 0.8rem;
+      line-height: 1.3;
+    }
+
+    .card-desc {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.75;
+    }
+
+    .card-tags {
+      margin-top: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .tag {
+      font-family: var(--mono-font);
+      font-size: 0.7rem;
+      padding: 0.3rem 0.7rem;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── SVG DIAGRAM SECTION ── */
+    #diagram {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .diagram-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: center;
+    }
+
+    .diagram-svg-container {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 2rem;
+      position: relative;
+    }
+
+    /* ── PUBLICATIONS ── */
+    #publications { background: var(--bg); }
+
+    .pub-list { display: flex; flex-direction: column; gap: 0; }
+
+    .pub-item {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      display: block;
+    }
+
+    .pub-year { display: none; }
+
+    .pub-title {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: var(--text);
+    }
+
+    .pub-title em {
+      font-style: italic;
+      color: var(--muted);
+    }
+
+    .pub-authors {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .pub-venue {
+      font-family: var(--mono-font);
+      font-size: 0.75rem;
+      color: var(--accent2);
+      padding-top: 0.3rem;
+      white-space: nowrap;
+    }
+
+    /* ── TEAM ── */
+    #team { background: var(--surface); }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .member-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .member-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+    }
+
+    .member-avatar {
+      width: 100%;
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .member-avatar svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .member-info {
+      padding: 1.2rem 1.4rem;
+    }
+
+    .member-name {
+      font-family: var(--heading-font);
+      font-size: 1.1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .member-role {
+      font-family: var(--mono-font);
+      font-size: 0.72rem;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .member-focus {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+
+    /* ── NEWS ── */
+    #news { background: var(--bg); }
+
+    .news-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .news-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+    .news-card:hover { border-color: rgba(74,244,180,0.3); }
+
+    .news-date {
+      font-family: var(--mono-font);
+      font-size: 0.72rem;
+      color: var(--accent3);
+      letter-spacing: 0.1em;
+      margin-bottom: 0.8rem;
+    }
+
+    .news-headline {
+      font-family: var(--heading-font);
+      font-size: 1.15rem;
+      line-height: 1.35;
+      margin-bottom: 0.8rem;
+    }
+
+    .news-body {
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+
+    /* ── CONTACT ── */
+    #contact {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .contact-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 3rem;
+      align-items: start;
+    }
+
+    .contact-info p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.8;
+      margin-bottom: 2rem;
+    }
+
+    .contact-detail {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .contact-detail-icon {
+      width: 36px; height: 36px;
+      background: rgba(74,244,180,0.06);
+      border: 1px solid rgba(74,244,180,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .contact-detail-icon svg { width: 16px; height: 16px; stroke: var(--accent); fill: none; }
+
+    .contact-detail-text {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .contact-detail-text strong { color: var(--text); display: block; font-size: 0.8rem; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+
+    .contact-form { display: flex; flex-direction: column; gap: 1rem; }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+
+    .form-group label {
+      font-family: var(--mono-font);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.9rem 1rem;
+      font-family: var(--body-font);
+      font-size: 0.9rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus { border-color: var(--accent); }
+
+    .form-group textarea { min-height: 120px; }
+
+    /* ── FOOTER ── */
+    footer {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 2rem 4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-logo {
+      font-family: var(--mono-font);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .footer-logo span { color: var(--accent); }
+
+    .footer-copy {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      nav { padding: 1rem 1.5rem; }
+      .nav-links { gap: 1.5rem; }
+      section { padding: 5rem 1.5rem; }
+      .stats-strip { padding: 2rem 1.5rem; }
+      #hero { padding: 8rem 1.5rem 4rem; }
+      .diagram-wrap { grid-template-columns: 1fr; }
+      .contact-grid { grid-template-columns: 1fr; gap: 3rem; }
+      footer { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">PIEN_LAB <span style="font-size:0.65rem;color:var(--muted);letter-spacing:0.05em;font-weight:300;margin-left:0.6rem;">Last updated Jun 2026</span></a>
+  <ul class="nav-links">
+    <li><a href="#research">Research</a></li>
+    <li><a href="#publications">Papers</a></li>
+    <li><a href="#team">Team</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="hero-label">Seoul Cyber University · Dept. of Computer Science and Engineering</div>
+
+  <h1 class="hero-title">
+    Physics-Informed<br/>
+    <em>Efficient Numerics</em>
+  </h1>
+
+  <p class="hero-subtitle">Reducing Computational Complexity</p>
+
+  <p class="hero-sub">
+    We develop linear-complexity solvers for large-scale physical simulations and advance the security of IC design — bridging rigorous numerical mathematics with real-world engineering challenges.
+  </p>
+
+  <div class="hero-cta">
+    <a href="#research" class="btn-primary">Explore Research</a>
+    <a href="#publications" class="btn-outline">View Publications</a>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-strip">
+  <div class="stat">
+    <div class="stat-number">13</div>
+    <div class="stat-label">Publications</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">2</div>
+    <div class="stat-label">Research Thrusts</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">4</div>
+    <div class="stat-label">Lab Members</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">O(N)</div>
+    <div class="stat-label">Target Complexity</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">15+</div>
+    <div class="stat-label">Years of Research</div>
+  </div>
+</div>
+
+<!-- RESEARCH -->
+<section id="research">
+  <div class="section-label">What We Work On</div>
+  <h2 class="section-title">Research Areas</h2>
+  <p class="section-desc">
+    Our lab focuses on two core directions: drastically reducing the time complexity of numerical solvers for physical simulations, and strengthening the security of integrated circuit design against electromagnetic threats.
+  </p>
+
+  <div class="research-grid">
+    <!-- Card 1: Linear-Complexity Eigenvalue Solvers -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+      </div>
+      <h3 class="card-title">Linear-Complexity Eigenvalue Solvers</h3>
+      <p class="card-desc">
+        We design eigenvalue solvers that reduce complexity from O(k²N) or O(N³) down to O(N) for large-scale electromagnetic problems. These algorithms enable full-wave extraction of on-chip interconnects that would be intractable with conventional methods.
+      </p>
+      <div class="card-tags">
+        <span class="tag">O(N) complexity</span>
+        <span class="tag">Eigenvalue problems</span>
+        <span class="tag">FEM-based solvers</span>
+        <span class="tag">Shift-invert technique</span>
+      </div>
+    </div>
+
+    <!-- Card 2: IC Design Security -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent3)" stroke-width="1.5">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <h3 class="card-title">IC Design Security</h3>
+      <p class="card-desc">
+        We research hardware security techniques to protect integrated circuits from reverse engineering and tampering. A key focus is logic locking — inserting key-controlled gates into a netlist so that the circuit produces incorrect outputs without the correct key, providing resilience against SAT-based attacks. We also study electromagnetic-based vulnerabilities and destruction characteristics of circuit elements under pulsed EM stress.
+      </p>
+      <div class="card-tags">
+        <span class="tag">Logic locking</span>
+        <span class="tag">SAT attacks</span>
+        <span class="tag">Hardware security</span>
+        <span class="tag">EM susceptibility</span>
+        <span class="tag">BJT characterization</span>
+      </div>
+    </div>
+
+    <!-- Card 3: Wave Propagation in Waveguides -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 2a10 10 0 0 1 0 20A10 10 0 0 1 12 2"/>
+          <path d="M2 12h4M18 12h4M12 6V2M12 22v-4"/>
+        </svg>
+      </div>
+      <h3 class="card-title">Wave Propagation in Waveguides</h3>
+      <p class="card-desc">
+        We formulate and solve large-scale wave propagation problems in inhomogeneously filled waveguides, leveraging linear-time eigenvalue algorithms to handle problems of unprecedented scale in high-frequency electromagnetic analysis.
+      </p>
+      <div class="card-tags">
+        <span class="tag">Waveguide analysis</span>
+        <span class="tag">Wave propagation</span>
+        <span class="tag">High-frequency EM</span>
+        <span class="tag">Linear-time solver</span>
+      </div>
+    </div>
+
+    <!-- Card 4: AI Competency & Education Research -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent3)" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M9 9h6M9 12h6M9 15h4"/>
+        </svg>
+      </div>
+      <h3 class="card-title">AI Competency & Education Research</h3>
+      <p class="card-desc">
+        Investigating how AI tools — including generative AI — can be responsibly integrated into higher education. We develop AI competency frameworks and implementation guidelines tailored for cyber university students and disconnected youth populations.
+      </p>
+      <div class="card-tags">
+        <span class="tag">Generative AI</span>
+        <span class="tag">AI education</span>
+        <span class="tag">Cyber university</span>
+        <span class="tag">JoB+AI model</span>
+      </div>
+    </div>
+
+    <!-- Card 5: On-Chip Interconnect Analysis -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.5">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+      </div>
+      <h3 class="card-title">On-Chip Interconnect Analysis</h3>
+      <p class="card-desc">
+        High-speed integrated circuits demand accurate and efficient electromagnetic modeling of on-chip interconnect structures. We develop fast solvers for 3-D full-wave extraction, targeting very large-scale IC designs where classical tools fail due to computational cost.
+      </p>
+      <div class="card-tags">
+        <span class="tag">On-chip interconnects</span>
+        <span class="tag">Full-wave extraction</span>
+        <span class="tag">3-D EM analysis</span>
+        <span class="tag">VLSI</span>
+      </div>
+    </div>
+
+    <!-- Card 6: Ultra-Wideband Antenna Systems -->
+    <div class="research-card">
+      <div class="card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="1.5">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <h3 class="card-title">Ultra-Wideband Antenna Systems</h3>
+      <p class="card-desc">
+        Design and analysis of high-gain ultra-wideband antenna-source systems for radiating high-power wideband pulses, including paraboloidal reflector antennas. This work intersects EM simulation with plasma science applications.
+      </p>
+      <div class="card-tags">
+        <span class="tag">UWB systems</span>
+        <span class="tag">High-power EM</span>
+        <span class="tag">Reflector antenna</span>
+        <span class="tag">Plasma science</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPLEXITY VISUALIZATION -->
+<section id="complexity" style="background:var(--bg);padding-top:5rem;padding-bottom:5rem;padding-left:4rem;padding-right:4rem;">
+  <div class="section-label">Algorithm Design</div>
+  <h2 class="section-title">Complexity Reduction</h2>
+  <p class="section-desc">
+    Naive implementations of many numerical algorithms scale poorly with problem size. Our research systematically identifies and exploits mathematical structure to reduce asymptotic complexity.
+  </p>
+
+  <div style="background:var(--surface);border:1px solid var(--border);padding:2.5rem;max-width:860px;">
+    <svg viewBox="0 0 780 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+      <defs>
+        <linearGradient id="gN3" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#ef4444" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#ef4444" stop-opacity="0.3"/>
+        </linearGradient>
+        <linearGradient id="gN2" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#f4b44a" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#f4b44a" stop-opacity="0.3"/>
+        </linearGradient>
+        <linearGradient id="gNlogN" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#4af4b4" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#4af4b4" stop-opacity="0.3"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Axes -->
+      <line x1="60" y1="250" x2="740" y2="250" stroke="#7a7f96" stroke-width="1"/>
+      <line x1="60" y1="20"  x2="60"  y2="250" stroke="#7a7f96" stroke-width="1"/>
+
+      <!-- Axis labels -->
+      <text x="400" y="285" font-family="DM Mono,monospace" font-size="11" fill="#7a7f96" text-anchor="middle">Problem Size n</text>
+      <text x="20" y="140" font-family="DM Mono,monospace" font-size="11" fill="#7a7f96" transform="rotate(-90,20,140)" text-anchor="middle">Operations</text>
+
+      <!-- Grid lines -->
+      <line x1="60" y1="190" x2="740" y2="190" stroke="#1e2030" stroke-width="1"/>
+      <line x1="60" y1="130" x2="740" y2="130" stroke="#1e2030" stroke-width="1"/>
+      <line x1="60" y1="70"  x2="740" y2="70"  stroke="#1e2030" stroke-width="1"/>
+
+      <!-- O(n³) curve -->
+      <polyline points="60,248 130,240 200,220 270,186 340,146 410,102 460,74 490,58 510,46 530,34 550,25"
+        fill="none" stroke="#ef4444" stroke-width="2.5"/>
+      <text x="555" y="22" font-family="DM Mono,monospace" font-size="10" fill="#ef4444">O(n³)</text>
+
+      <!-- O(n²) curve -->
+      <polyline points="60,248 130,244 200,235 270,220 340,200 410,174 480,144 550,114 620,82 690,50"
+        fill="none" stroke="#f4b44a" stroke-width="2.5"/>
+      <text x="694" y="48" font-family="DM Mono,monospace" font-size="10" fill="#f4b44a">O(n²)</text>
+
+      <!-- O(n log n) curve -->
+      <polyline points="60,248 130,246 200,243 270,240 340,237 410,233 480,229 550,225 620,221 690,217"
+        fill="none" stroke="#4af4b4" stroke-width="2.5"/>
+      <text x="694" y="215" font-family="DM Mono,monospace" font-size="10" fill="#4af4b4">O(n log n)</text>
+
+      <!-- Annotation arrow -->
+      <path d="M 330 165 Q 350 155 400 170" fill="none" stroke="#7a7f96" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#arrGray)"/>
+      <text x="402" y="168" font-family="DM Sans,sans-serif" font-size="10" fill="#7a7f96">Our target</text>
+
+      <defs>
+        <marker id="arrGray" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+          <path d="M0,0 L5,2.5 L0,5 Z" fill="#7a7f96"/>
+        </marker>
+      </defs>
+
+      <!-- x-axis ticks -->
+      <text x="130" y="263" font-family="DM Mono,monospace" font-size="9" fill="#7a7f96" text-anchor="middle">10²</text>
+      <text x="270" y="263" font-family="DM Mono,monospace" font-size="9" fill="#7a7f96" text-anchor="middle">10³</text>
+      <text x="410" y="263" font-family="DM Mono,monospace" font-size="9" fill="#7a7f96" text-anchor="middle">10⁴</text>
+      <text x="550" y="263" font-family="DM Mono,monospace" font-size="9" fill="#7a7f96" text-anchor="middle">10⁵</text>
+      <text x="690" y="263" font-family="DM Mono,monospace" font-size="9" fill="#7a7f96" text-anchor="middle">10⁶</text>
+    </svg>
+  </div>
+</section>
+
+<!-- PUBLICATIONS -->
+<section id="publications">
+  <div class="section-label">Selected Works</div>
+  <h2 class="section-title">Publications</h2>
+
+
+  <!-- Journal Publications -->
+  <div style="font-family:var(--mono-font);font-size:0.72rem;letter-spacing:0.15em;color:var(--accent);text-transform:uppercase;padding:0.6rem 0;border-bottom:2px solid var(--accent);margin-bottom:0;">JOURNAL PUBLICATIONS</div>
+  <div class="pub-list">
+    <div class="pub-item">
+      <div class="pub-year">in press</div>
+      <div><div class="pub-title">J. Lee, H. G. Kim, H. Kim, and W. Lee, "A Comparative Analysis of SAT-Resilient Logic Locking Defenses and Bypass Attacks," <em>KSII Trans. Internet Inf. Syst.</em>, accepted for publication.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">in press</div>
+      <div><div class="pub-title">H. Kim, S.-T. Lee, and J. Lee, "Evaluating the Reliability and Agreement of Rubric-Guided LLM Scoring Versus Human Grading Across Three University Courses," <em>Applied Sciences</em>, vol. 16, no. 12, 5902, Jun. 2026.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2026</div>
+      <div><div class="pub-title">J. Lee and H. Kim, "Case Analysis of Modern Cyber Warfare and AI-based Trends," <em>J. Korean Inst. Defense Technology</em>, vol. 8, no. 1, pp. 34–44, Mar. 2026.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2025</div>
+      <div><div class="pub-title">S.T. Lee and J. Lee, "A Study on Generative AI Application Guidelines for Cyber University Students," <em>Journal of Future Society</em>, vol. 16, no. 3, pp. 192–206, Oct. 2025.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2025</div>
+      <div><div class="pub-title">J. Lee, "Simulation to Accelerate Eigenvalue Solver Using Shift-Invert Technique," <em>J. Internet Computing and Services</em>, vol. 26, no. 2, pp. 61–72, Apr. 2025.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2025</div>
+      <div><div class="pub-title">H. Kim, S. Lee, J. Yoon, S. Cho, J. Choi, and J. Lee, "Design-Based Case Study of JoB+AI Model: Developing and Implementing Remote AI Competency Education Program for Disconnected Youth," <em>Journal of Future Society</em>, vol. 16, no. 1, pp. 192–208, Feb. 2025.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "A Linear-Complexity Finite-Element-Based Eigenvalue Solver for Efficient Analysis of 3-D On-Chip Integrated Circuits," <em>IEEE Microw. Wireless Compon. Lett.</em>, vol. 24, no. 12, pp. 833–835, Dec. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J.-J. Bang, C.-S. Huh, and J. Lee, "A Study on Destruction Characteristics of BJT (Bipolar Junction Transistor) at Different Pulse Repetition Rate," <em>J. Korean Inst. Electr. Electron. Mater. Eng.</em>, vol. 27, no. 3, pp. 167–171, Mar. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2013</div>
+      <div><div class="pub-title">J. Ryu, J. Lee, H. Chin, J.-H. Yeom, H.-T. Kim, H.-O. Kwon, S.-H. Han, and J.-S. Choi, "A High Directive Paraboloidal Reflector Antenna for High Far Voltage in an Ultra Wideband Source System," <em>IEEE Trans. Plasma Sci.</em>, vol. 41, no. 8, pp. 2283–2290, Aug. 2013.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2012</div>
+      <div><div class="pub-title">J. Lee, D. Chen, V. Balakrishnan, C. Koh, and D. Jiao, "A Quadratic Eigenvalue Solver of Linear Complexity for 3-D Electromagnetics-Based Analysis of Large-Scale Integrated Circuits," <em>IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.</em>, vol. 31, no. 3, pp. 380–390, Mar. 2012.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2012</div>
+      <div><div class="pub-title">J. Ryu and J. Lee, "An Integrated Antenna-Source System of Very High Ultra Wide-Band Gain for Radiating High Power Wide-Band Pulses," <em>IEEE Trans. Plasma Sci.</em>, vol. 40, no. 4, pp. 1019–1026, Apr. 2012.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2009</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "From O(k²N) to O(N): A Fast and High-Capacity Eigenvalue Solver for Full-Wave Extraction of Very Large-Scale On-Chip Interconnects," <em>IEEE Trans. Microw. Theory Techn.</em>, vol. 57, no. 12, pp. 3219–3228, Dec. 2009.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2009</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "A Linear-Time Complex-Valued Eigenvalue Solver for Electromagnetic Analysis of Large-Scale On-Chip Interconnect Structures," <em>IEEE Trans. Microw. Theory Techn.</em>, vol. 57, no. 8, pp. 2021–2029, Aug. 2009.</div></div>
+    </div>
+  </div>
+
+  <!-- Conference Proceedings -->
+  <div style="font-family:var(--mono-font);font-size:0.72rem;letter-spacing:0.15em;color:var(--accent2);text-transform:uppercase;padding:0.6rem 0;border-bottom:2px solid var(--accent2);margin-top:2.5rem;margin-bottom:0;">INTERNATIONAL CONFERENCE PROCEEDINGS</div>
+  <div class="pub-list">
+    <div class="pub-item">
+      <div class="pub-year">2025</div>
+      <div><div class="pub-title">J. Lee, H. G. Kim, and H. Kim, "Study on Logic Locking Techniques Against SAT Attacks," in <em>Proc. Int'l Conf. on Internet</em>, Okinawa, Japan, Dec. 2025. <span style="font-family:var(--mono-font);font-size:0.7rem;color:var(--accent3);margin-left:0.4rem;">★ Outstanding Paper</span></div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2025</div>
+      <div><div class="pub-title">H. Kim, J. Yoon, S.M. Lee, S.M. Cho, Y.J. Kim, G. Noh, and J. Lee, "Lecture-Grounded ChatGPT-4 Tutor: Enhancing Adult Learner Engagement in Distance Learning," in <em>Proc. EduCon Singapore</em>, Singapore, Jul. 2025.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2024</div>
+      <div><div class="pub-title">H. Kim, S. Lee, J. Yoon, S. Cho, J. Choi, and J. Lee, "Development and Implementation of a Remote AI Competency Education Model for Disconnected Youth: A Case Study from Education Innovation Project," in <em>Proc. Int'l Conf. on Education and Language Learning in a Post-COVID World</em>, Nagoya, Japan, Dec. 2024.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2018</div>
+      <div><div class="pub-title">S. Kim, J. Lee, J.-S. Choi, and J.-G. Yook, "Analysis of Electromagnetic Pulse Coupling into Electronic Device Considering Wire and PCB Resonance," in <em>Proc. Int'l Symp. Antennas Propag.</em>, Busan, Korea, Oct. 2018.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2017</div>
+      <div><div class="pub-title">J. Lee and J.-S. Choi, "Malfunction of Electronic Equipment by Repetitive Ultra-Wideband Pulse," in <em>Proc. Asian Electromagnetics</em>, Bangalore, India, Jul. 2017.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2016</div>
+      <div><div class="pub-title">J.-J. Bang, C.-S. Huh, and J. Lee, "Destruction Characteristics of Semiconductor Device by PRF and Injected Power," in <em>Proc. European Electromagnetics</em>, London, UK, Jul. 2016.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">J. Lee, S. Han, and J.-S. Choi, "Frequency Domain Analysis of Penetrated Ultra Wideband Signal in Large Scale Structure," in <em>Proc. Asian Electromagnetics</em>, Jeju, Korea, Aug. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">J.-J. Bang, S.-H. Choi, C.-S. Huh, J. Lee, and J.-S. Choi, "Destruction Characteristic of CMOS AND gate by Variable Pulse Repetition Rate," in <em>Proc. Asian Electromagnetics</em>, Jeju, Korea, Aug. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">K.-H. Park, K.-S. Kim, J. Lee, and C.-S. Huh, "Failure Rate Analysis of Solid State Device Caused by Repeated Pulse Characteristic," in <em>Proc. Asian Electromagnetics</em>, Jeju, Korea, Aug. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">J.-K. Du, Y. Kim, J. Lee, J.-S. Choi, and J.-G. Yook, "Coupling Effects According to the Orientations of Multi-layered PCB and Aperture inside a Metallic Enclosure," in <em>Proc. Asian Electromagnetics</em>, Jeju, Korea, Aug. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">Y. Kim, J.-K. Du, S.-Y. Hyun, J.-G. Yook, J. Lee, and J.-S. Choi, "Transient Voltage Responses of Multilayered PCBs in Metallic Enclosure Illuminated by Periodic Electromagnetic Pulse," in <em>Proc. Asian Electromagnetics</em>, Jeju, Korea, Aug. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2015</div>
+      <div><div class="pub-title">J.-K. Du, Y. Kim, J.-G. Yook, J. Lee, and J.-S. Choi, "Coupling Effects of Incident Electromagnetic Waves to Multilayered PCBs in Metallic Enclosures," in <em>Proc. Int'l Workshop Antenna Technol.</em>, Seoul, Mar. 2015.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J.-K. Du, S.-Y. Hyun, J. Lee, J.-S. Choi, and J.-G. Yook, "Analysis of Coupling Effects to PCBs with Adjacent Compartments Inside Waveguide Using the mBLT Equation," in <em>Proc. Asia-Pacific Microw. Conf.</em>, pp. 1387–1389, Sendai, Japan, Nov. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J.-K. Du, S.-Y. Hyun, J.-G. Yook, J. Lee, and J.-S. Choi, "Coupling Effects According to PCB Orientations," in <em>Proc. American Electromagnetics</em>, Albuquerque, NM, Jul. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J. Ryu, J. Lee, J. Kuk, and J.-S. Choi, "A High-Power Wideband Radiator with a Paraboloidal Reflector Illuminated by an Integrated Antenna-Source," in <em>Proc. American Electromagnetics</em>, Albuquerque, NM, Jul. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">J. Choi, J. Lee, J. Ryu, C. Kim, S. Han, and S. Hong, "Evaluation of HPEM Effects of Electronic Equipments in Actual Environments," in <em>Proc. American Electromagnetics</em>, Albuquerque, NM, Jul. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2014</div>
+      <div><div class="pub-title">T. Lim and J. Lee, "Design of an Ultra Wide Band Dipole Antenna for High-Power Electromagnetics," in <em>Proc. American Electromagnetics</em>, Albuquerque, NM, Jul. 2014.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2010</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "A Fast 3-D Eigenvalue Solver for Finite-Element-Based Analysis of Multilayered Integrated Circuits," in <em>Proc. IEEE Int'l Symp. Antennas Propag.</em>, Toronto, Canada, Jul. 2010.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2009</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "From O(k²N) to O(N): A Fast Complex-Valued Eigenvalue Solver for Large-Scale On-Chip Interconnect Analysis," in <em>Proc. IEEE Int'l Microw. Symp.</em>, Boston, MA, Jun. 2009.</div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2009</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "A Linear-Time Complex-Valued Eigenvalue Solver for Large-Scale Full-Wave Extraction of On-Chip Interconnect Structures," in <em>Proc. ACES</em>, Monterey, CA, Mar. 2009. <span style="font-family:var(--mono-font);font-size:0.7rem;color:var(--accent3);margin-left:0.4rem;">★ Invited Paper</span></div></div>
+    </div>
+    <div class="pub-item">
+      <div class="pub-year">2008</div>
+      <div><div class="pub-title">J. Lee, V. Balakrishnan, C. Koh, and D. Jiao, "A Linear-Time Eigenvalue Solver for Finite-Element-Based Analysis of Large-Scale Wave Propagation Problems in On-Chip Interconnect Structures," in <em>Proc. IEEE Int'l Symp. Antennas Propag.</em>, San Diego, CA, Jul. 2008. <span style="font-family:var(--mono-font);font-size:0.7rem;color:var(--accent3);margin-left:0.4rem;">★ Honorable Mentioned Paper</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- TEAM -->
+<section id="team">
+  <div class="section-label">Our People</div>
+  <h2 class="section-title">Lab Members</h2>
+  <p class="section-desc">A diverse team of researchers spanning applied mathematics, computer science, and physics.</p>
+
+  <!-- PI: full-width card -->
+  <div style="background:var(--surface2);border:1px solid rgba(74,244,180,0.2);margin-bottom:1.5rem;display:flex;align-items:stretch;overflow:hidden;position:relative;">
+    <!-- accent bar -->
+    <div style="width:3px;background:linear-gradient(180deg,#4af4b4,#5b8aff);flex-shrink:0;"></div>
+
+    <!-- avatar column -->
+    <div style="width:180px;flex-shrink:0;background:linear-gradient(135deg,rgba(74,244,180,0.1),rgba(91,138,255,0.1));display:flex;align-items:center;justify-content:center;padding:2rem 1.5rem;">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="width:100px;height:100px;">
+        <circle cx="60" cy="60" r="54" fill="#1a2030"/>
+        <circle cx="60" cy="60" r="54" fill="none" stroke="#4af4b4" stroke-width="1.5" stroke-opacity="0.5"/>
+        <circle cx="60" cy="60" r="36" fill="#0e1018"/>
+        <text x="60" y="67" font-family="DM Serif Display,serif" font-size="24" fill="#4af4b4" text-anchor="middle">JL</text>
+      </svg>
+    </div>
+
+    <!-- info -->
+    <div style="padding:2rem 2.5rem;flex:1;display:flex;flex-direction:column;justify-content:center;">
+      <div style="display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-bottom:0.3rem;">
+        <div style="font-family:'DM Serif Display',serif;font-size:1.7rem;line-height:1.2;">Prof. Jongwon Lee</div>
+        <div style="font-family:var(--mono-font);font-size:0.72rem;letter-spacing:0.12em;color:var(--accent);text-transform:uppercase;border:1px solid rgba(74,244,180,0.3);padding:0.25rem 0.6rem;">Principal Investigator</div>
+      </div>
+      <!-- Education timeline -->
+      <div style="display:flex;flex-wrap:wrap;gap:0.6rem 2rem;">
+        <div style="display:flex;flex-direction:column;gap:0.15rem;">
+          <span style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.1em;color:var(--accent);text-transform:uppercase;">Ph.D. · 2010</span>
+          <span style="font-size:0.85rem;color:var(--text);">Purdue University</span>
+          <span style="font-size:0.78rem;color:var(--muted);">Electrical &amp; Computer Engineering</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-style:italic;">Advisor: Prof. Dan Jiao (IEEE Fellow)</span>
+        </div>
+        <div style="width:1px;background:var(--border);flex-shrink:0;align-self:stretch;margin:0.2rem 0;"></div>
+        <div style="display:flex;flex-direction:column;gap:0.15rem;">
+          <span style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.1em;color:var(--accent2);text-transform:uppercase;">M.S. · 2007</span>
+          <span style="font-size:0.85rem;color:var(--text);">Purdue University</span>
+          <span style="font-size:0.78rem;color:var(--muted);">Electrical &amp; Computer Engineering</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-style:italic;">GPA 4.0 / 4.0</span>
+        </div>
+        <div style="width:1px;background:var(--border);flex-shrink:0;align-self:stretch;margin:0.2rem 0;"></div>
+        <div style="display:flex;flex-direction:column;gap:0.15rem;">
+          <span style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.1em;color:var(--accent3);text-transform:uppercase;">B.S. · 2002</span>
+          <span style="font-size:0.85rem;color:var(--text);">Seoul National University</span>
+          <span style="font-size:0.78rem;color:var(--muted);">Electrical Engineering / Business Administration</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-style:italic;">Graduated with honors</span>
+        </div>
+      </div>
+
+      <!-- Professional Experience -->
+      <div style="margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--border);">
+        <div style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;margin-bottom:0.7rem;">Professional Experience</div>
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:0.6rem 1rem;align-items:baseline;">
+            <span style="font-family:var(--mono-font);font-size:0.68rem;color:var(--accent);white-space:nowrap;">2024 – present</span>
+            <span style="font-size:0.85rem;color:var(--text);">Assistant Professor &amp; Director of Int'l Exchange Center, <span style="color:var(--muted);">Seoul Cyber University</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:0.6rem 1rem;align-items:baseline;">
+            <span style="font-family:var(--mono-font);font-size:0.68rem;color:var(--accent2);white-space:nowrap;">2022 – 2024</span>
+            <span style="font-size:0.85rem;color:var(--text);">Co-representative, <span style="color:var(--muted);">Veriinfom</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:0.6rem 1rem;align-items:baseline;">
+            <span style="font-family:var(--mono-font);font-size:0.68rem;color:var(--accent3);white-space:nowrap;">2011 – 2022</span>
+            <span style="font-size:0.85rem;color:var(--text);">Senior Researcher, <span style="color:var(--muted);">Agency for Defense Development</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:0.6rem 1rem;align-items:baseline;">
+            <span style="font-family:var(--mono-font);font-size:0.68rem;color:var(--muted);white-space:nowrap;">2006 – 2010</span>
+            <span style="font-size:0.85rem;color:var(--text);">Graduate Research Assistant, <span style="color:var(--muted);">Purdue University</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:0.6rem 1rem;align-items:baseline;">
+            <span style="font-family:var(--mono-font);font-size:0.68rem;color:var(--muted);white-space:nowrap;">2002 – 2005</span>
+            <span style="font-size:0.85rem;color:var(--text);">System Programmer, <span style="color:var(--muted);">Digital Chosun</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extracurricular & Book -->
+      <div style="margin-top:1.2rem;padding-top:1.2rem;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:1.5rem 3rem;">
+        <div>
+          <div style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;margin-bottom:0.5rem;">Extracurricular</div>
+          <div style="display:flex;flex-direction:column;gap:0.25rem;">
+            <span style="font-size:0.82rem;color:var(--text);">· Editor, <span style="color:var(--muted);">KSII Transactions on Internet and Information Systems</span></span>
+            <span style="font-size:0.82rem;color:var(--text);">· Editor, <span style="color:var(--muted);">J. Internet Computing and Services</span></span>
+            <span style="font-size:0.82rem;color:var(--text);">· External Evaluation Committee Member, <span style="color:var(--muted);">Financial Supervisory Service, Korea</span></span>
+          </div>
+        </div>
+        <div>
+          <div style="font-family:var(--mono-font);font-size:0.65rem;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;margin-bottom:0.5rem;">Book</div>
+          <div style="display:flex;align-items:flex-start;gap:0.7rem;">
+            <div style="width:28px;height:36px;background:linear-gradient(135deg,rgba(74,244,180,0.2),rgba(91,138,255,0.15));border:1px solid rgba(74,244,180,0.25);flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+              <svg viewBox="0 0 12 16" width="10" height="13" fill="none" stroke="#4af4b4" stroke-width="1.2"><rect x="1" y="1" width="10" height="14" rx="1"/><line x1="3" y1="4" x2="9" y2="4"/><line x1="3" y1="7" x2="9" y2="7"/><line x1="3" y1="10" x2="7" y2="10"/></svg>
+            </div>
+            <div>
+              <div style="font-size:0.85rem;color:var(--text);line-height:1.4;">Understanding AI Algorithms</div>
+              <div style="font-size:0.75rem;color:var(--muted);">Communication Books, Seoul · Dec 2024</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--border);">
+        <a href="mailto:jlee@iscu.ac.kr" style="font-family:var(--mono-font);font-size:0.78rem;color:var(--accent);text-decoration:none;letter-spacing:0.05em;">jlee@iscu.ac.kr</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Students grid -->
+  <div class="team-grid" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));">
+
+    <!-- PhD Student -->
+    <div class="member-card">
+      <div class="member-avatar" style="background:linear-gradient(135deg,rgba(91,138,255,0.12),rgba(244,180,74,0.08));">
+        <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="75" r="42" fill="#1a2030"/>
+          <circle cx="110" cy="75" r="42" fill="none" stroke="#5b8aff" stroke-width="1.5" stroke-opacity="0.5"/>
+          <ellipse cx="110" cy="160" rx="55" ry="35" fill="#151722"/>
+          <circle cx="110" cy="75" r="28" fill="#0e1018"/>
+          <text x="110" y="82" font-family="DM Serif Display,serif" font-size="22" fill="#5b8aff" text-anchor="middle">RL</text>
+        </svg>
+      </div>
+      <div class="member-info">
+        <div class="member-name">Raewon Lee</div>
+        <div class="member-role">Ph.D. Student</div>
+        <div class="member-focus">PINN flow analysis<br/>Hardware Security Algorithm</div>
+      </div>
+    </div>
+
+    <!-- PhD Student 2 -->
+    <div class="member-card">
+      <div class="member-avatar" style="background:linear-gradient(135deg,rgba(74,244,180,0.1),rgba(91,138,255,0.1));">
+        <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="75" r="42" fill="#1a2030"/>
+          <circle cx="110" cy="75" r="42" fill="none" stroke="#4af4b4" stroke-width="1.5" stroke-opacity="0.5"/>
+          <ellipse cx="110" cy="160" rx="55" ry="35" fill="#151722"/>
+          <circle cx="110" cy="75" r="28" fill="#0e1018"/>
+          <text x="110" y="82" font-family="DM Serif Display,serif" font-size="22" fill="#4af4b4" text-anchor="middle">SK</text>
+        </svg>
+      </div>
+      <div class="member-info">
+        <div class="member-name">Sangwon Kim</div>
+        <div class="member-role">Ph.D. Student</div>
+        <div class="member-focus">Intelligent Sensing<br/>Object Recognition Analysis</div>
+      </div>
+    </div>
+
+    <!-- Master Student -->
+    <div class="member-card">
+      <div class="member-avatar" style="background:linear-gradient(135deg,rgba(244,180,74,0.1),rgba(74,244,180,0.08));">
+        <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="75" r="42" fill="#1a2030"/>
+          <circle cx="110" cy="75" r="42" fill="none" stroke="#f4b44a" stroke-width="1.5" stroke-opacity="0.5"/>
+          <ellipse cx="110" cy="160" rx="55" ry="35" fill="#151722"/>
+          <circle cx="110" cy="75" r="28" fill="#0e1018"/>
+          <text x="110" y="82" font-family="DM Serif Display,serif" font-size="22" fill="#f4b44a" text-anchor="middle">JC</text>
+        </svg>
+      </div>
+      <div class="member-info">
+        <div class="member-name">Jimin Choi</div>
+        <div class="member-role">Master's Student</div>
+        <div class="member-focus">Deep Learning for Re-ID<br/>Camera Image Detection</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="contact-grid">
+    <div class="contact-info">
+      <div class="section-label">Get In Touch</div>
+      <h2 class="section-title">Contact Us</h2>
+      <p>
+        We welcome inquiries from prospective students, postdocs, and collaborators. If you are interested in joining the lab or discussing potential research partnerships, please reach out.
+      </p>
+
+      <div class="contact-detail">
+        <div class="contact-detail-icon">
+          <svg viewBox="0 0 24 24" stroke-width="1.5">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+        </div>
+        <div class="contact-detail-text">
+          <strong>Address</strong>
+          Department of Computer Science and Engineering<br/>
+          Seoul Cyber University<br/>
+          60, Solmae-ro 49-gil, Gangbuk-gu, Seoul, Republic of Korea
+        </div>
+      </div>
+
+      <div class="contact-detail">
+        <div class="contact-detail-icon">
+          <svg viewBox="0 0 24 24" stroke-width="1.5">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+            <polyline points="22,6 12,13 2,6"/>
+          </svg>
+        </div>
+        <div class="contact-detail-text">
+          <strong>Email</strong>
+          <a href="mailto:jlee@iscu.ac.kr" style="color:var(--text);font-weight:500;text-decoration:none;">jlee@iscu.ac.kr</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">
+    <span>PIEN</span>_LAB · Physics-Informed Efficient Numerics
+  </div>
+  <div class="footer-copy">
+    © 2025 Physics-Informed Efficient Numerics Lab. Department of Computer Science and Engineering, Seoul Cyber University.
+  </div>
+</footer>
+
+<!-- Scroll animations -->
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+  // Publication tab switching (removed)
+((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.research-card, .pub-item, .member-card, .news-card').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    observer.observe(el);
+  });
+
+  // Stat counter animation
+  const statObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const nums = entry.target.querySelectorAll('.stat-number');
+        nums.forEach(el => {
+          const val = el.textContent;
+          if (!isNaN(parseInt(val))) {
+            const target = parseInt(val);
+            let current = 0;
+            const step = Math.max(1, Math.floor(target / 30));
+            const interval = setInterval(() => {
+              current = Math.min(current + step, target);
+              el.textContent = current;
+              if (current >= target) clearInterval(interval);
+         
